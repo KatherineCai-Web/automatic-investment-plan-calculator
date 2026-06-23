@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能定投计算器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .input-group:focus-within label {
+            color: #4f46e5;
+        }
+        .input-group:focus-within i {
+            color: #4f46e5;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c7c7c7; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 text-slate-800">
+
+    <div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Panel: Input Controls -->
+        <div class="lg:col-span-4 space-y-6">
+            <div class="glass-panel rounded-2xl shadow-xl p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h1 class="text-2xl font-bold text-slate-800"><i class="fa-solid fa-calculator text-indigo-600 mr-2"></i>定投计算器</h1>
+                    <button id="resetBtn" class="text-sm text-slate-500 hover:text-red-500 transition-colors">
+                        <i class="fa-solid fa-rotate-right"></i> 重置
+                    </button>
+                </div>
+
+                <!-- Investment Frequency Tabs -->
+                <div class="bg-slate-100 p-1 rounded-lg flex mb-6">
+                    <button class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 bg-white shadow-sm text-indigo-600" data-freq="daily" onclick="setFrequency('daily')">每日</button>
+                    <button class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 text-slate-500 hover:text-slate-700" data-freq="weekly" onclick="setFrequency('weekly')">每周</button>
+                    <button class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 text-slate-500 hover:text-slate-700" data-freq="monthly" onclick="setFrequency('monthly')">每月</button>
+                </div>
+
+                <form id="calcForm" class="space-y-5">
+                    <!-- Amount Input -->
+                    <div class="input-group">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">定投金额 (CNY)</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-yen-sign text-slate-400 transition-colors"></i>
+                            </div>
+                            <input type="number" id="amount" class="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all" placeholder="例如: 100" required min="1">
+                        </div>
+                    </div>
+
+                    <!-- Duration Input -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="input-group">
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">投资年限</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-regular fa-calendar text-slate-400 transition-colors"></i>
+                                </div>
+                                <input type="number" id="years" class="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all" placeholder="例如: 10" required min="1" max="50">
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">预期年化 (%)</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-percent text-slate-400 transition-colors"></i>
+                                </div>
+                                <input type="number" id="rate" class="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all" placeholder="例如: 5" required step="0.1" min="0" max="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Settings Toggle -->
+                    <div class="pt-2">
+                        <button type="button" id="toggleAdvanced" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium flex items-center">
+                            <i class="fa-solid fa-sliders mr-1"></i> 高级设置 (初始资金/复利频率)
+                        </button>
+                    </div>
+
+                    <div id="advancedSettings" class="hidden space-y-5 pt-2 border-t border-slate-100">
+                        <div class="input-group">
+                            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">初始本金 (可选)</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <i class="fa-solid fa-wallet text-slate-400 transition-colors"></i>
+                                </div>
+                                <input type="number" id="initialPrincipal" class="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl leading-5 bg-slate-50 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-all" placeholder="0" min="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all transform hover:scale-[1.02] active:scale-95">
+                        开始计算
+                    </button>
+                </form>
+            </div>
+
+            <!-- Quick Stats Card -->
+            <div class="glass-panel rounded-2xl shadow-lg p-6 hidden" id="summaryCard">
+                <h3 class="text-lg font-bold text-slate-700 mb-4">收益概览</h3>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-sm">总投入本金</span>
+                        <span class="font-mono font-semibold text-slate-700" id="totalInvestedDisplay">¥0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500 text-sm">累计收益</span>
+                        <span class="font-mono font-semibold text-emerald-600" id="totalInterestDisplay">¥0</span>
+                    </div>
+                    <div class="h-px bg-slate-200 my-2"></div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-700 font-bold">期末总资产</span>
+                        <span class="font-mono font-bold text-indigo-600 text-xl" id="finalAmountDisplay">¥0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Visualization & Details -->
+        <div class="lg:col-span-8 space-y-6">
+            
+            <!-- Chart Section -->
+            <div class="glass-panel rounded-2xl shadow-xl p-6 h-96 flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold text-slate-700">资产增长趋势</h2>
+                    <div class="flex space-x-2">
+                        <span class="flex items-center text-xs text-slate-500"><span class="w-3 h-3 rounded-full bg-indigo-500 mr-1"></span>总资产</span>
+                        <span class="flex items-center text-xs text-slate-500"><span class="w-3 h-3 rounded-full bg-slate-300 mr-1"></span>本金</span>
+                    </div>
+                </div>
+                <div class="flex-grow relative w-full h-full">
+                    <canvas id="growthChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Detailed Table Section -->
+            <div class="glass-panel rounded-2xl shadow-xl p-6 overflow-hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold text-slate-700">年度明细表</h2>
+                    <button id="exportBtn" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+                        <i class="fa-solid fa-download"> 导出CSV
+                    </button>
+                </div>
+                <div class="overflow-x-auto max-h-80">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50 sticky top-0">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">年份</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">当年投入</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">累计本金</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">当年收益</th>
+                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">期末总资产</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultTableBody" class="bg-white divide-y divide-slate-200 text-sm">
+                            <!-- Rows will be populated by JS -->
+                            <tr>
+                                <td colspan="5" class="px-6 py-10 text-center text-slate-400">
+                                    请输入数据并点击“开始计算”
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
